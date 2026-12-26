@@ -96,16 +96,19 @@ class PlaceSearchRepositoryImpl @Inject constructor(
             )
             cacheResults(sampleFiltered, queryKey)
             val reason = liveResult.exceptionOrNull()?.message
+            val q = filters.query.trim()
+            val notice = when {
+                reason != null -> "เชื่อมต่อ ${providerType.shortName} ไม่สำเร็จ — แสดงข้อมูลตัวอย่างภาคสนาม"
+                sampleFiltered.isEmpty() && q.isNotEmpty() ->
+                    "${providerType.shortName} ไม่พบข้อมูล \"$q\" — แนะนำเพิ่ม API Key ของ Google Places หรือ Longdo Map ในหน้าผู้ให้บริการ"
+                else -> "ไม่พบผลลัพธ์สด — แสดงข้อมูลตัวอย่างในบริเวณใกล้เคียง"
+            }
             return Result.success(
                 SearchOutcome(
                     places = sampleFiltered,
                     providerUsed = providerType,
-                    usedSampleData = true,
-                    notice = if (reason != null) {
-                        "เชื่อมต่อ ${providerType.shortName} ไม่สำเร็จ — แสดงข้อมูลตัวอย่างภาคสนาม"
-                    } else {
-                        "ไม่พบผลลัพธ์สด — แสดงข้อมูลตัวอย่างในบริเวณใกล้เคียง"
-                    }
+                    usedSampleData = sampleFiltered.isNotEmpty(),
+                    notice = notice
                 )
             )
         }

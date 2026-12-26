@@ -49,24 +49,47 @@ class OsmMapProvider @Inject constructor(
         else -> "business"
     }
 
+    private fun expandThaiQueryCandidates(rawQuery: String, category: String): List<String> {
+        val q = rawQuery.trim()
+        if (q.isEmpty()) return listOf(categoryToKeyword(category))
+        val candidates = mutableListOf(q)
+        val lower = q.lowercase()
+        when {
+            lower.contains("รถสไลด์") || lower.contains("สไลด์ออน") -> {
+                candidates.add("รถยก")
+                candidates.add("towing")
+                candidates.add("car_repair")
+            }
+            lower.contains("รถยก") -> {
+                candidates.add("รถสไลด์")
+                candidates.add("towing")
+                candidates.add("car_repair")
+            }
+        }
+        return candidates.distinct()
+    }
+
     override suspend fun searchPlaces(
         filters: SearchFilters,
         apiKey: String
     ): Result<List<NormalizedPlace>> = runCatching {
-        val searchText = buildString {
-            if (filters.query.isNotBlank()) {
-                append(filters.query.trim())
-            } else {
-                append(categoryToKeyword(filters.category))
-            }
-            append(" Bangkok")
-        }
-        val encoded = URLEncoder.encode(searchText, StandardCharsets.UTF_8.name())
-        val delta = (filters.radiusKm / 111.0).coerceAtLeast(0.015)
+        val delta = (filters.radiusKm / 111.0).coerceAtLeast(0.03)
         val viewbox = "${filters.centerLng - delta},${filters.centerLat + delta},${filters.centerLng + delta},${filters.centerLat - delta}"
-        val url = "https://nominatim.openstreetmap.org/search?q=$encoded&format=jsonv2&addressdetails=1&extratags=1&limit=20&viewbox=$viewbox&bounded=0"
-        val raw = httpClient.executeGet(url, userAgentHeader(apiKey))
-        val array = json.parseToJsonElement(raw).jsonArray
+        val candidates = expandThaiQueryCandidates(filters.query, filters.category)
+
+        var array = kotlinx.serialization.json.JsonArray(emptyList())
+        for (candidate in candidates) {
+            val encoded = URLEncoder.encode(candidate, StandardCharsets.UTF_8.name())
+            val url = "https://nominatim.openstreetmap.org/search" +
+                "?q=$encoded&format=jsonv2&addressdetails=1&extratags=1&limit=20" +
+                "&countrycodes=th&accept-language=th&viewbox=$viewbox&bounded=0"
+            val raw = httpClient.executeGet(url, userAgentHeader(apiKey))
+            val parsed = json.parseToJsonElement(raw).jsonArray
+            if (parsed.isNotEmpty()) {
+                array = parsed
+                break
+            }
+        }
 
         val mapped = array.mapNotNull { elem ->
             val obj = elem.jsonObject
