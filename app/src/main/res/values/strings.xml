@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LeadMap</string>
+    <string name="app_tagline">ค้นหาและจัดการ Lead ภาคสนาม</string>
+    <string name="nav_discover">แผนที่</string>
+    <string name="nav_leads">Lead ของฉัน</string>
+    <string name="nav_settings">ผู้ให้บริการ</string>
+</resources>
